@@ -1,6 +1,7 @@
 # Re-import necessary libraries after execution state reset
 import numpy as np
 import matplotlib.pyplot as plt
+from scipy import integrate
 
 # Define constants
 e = 1.602e-19  # Elementary charge (C)

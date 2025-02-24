@@ -1,6 +1,7 @@
 import numpy as np
 import matplotlib.pyplot as plt
 from scipy import integrate
+from scipy.interpolate import interp1d
 
 # Define constants
 e = 1.602e-19  # Elementary charge (C)
@@ -20,63 +21,64 @@ def W_modified(x, kappa, e=e, D=D, a=a):
 def c_function(x, W_values, c=1.0, kB=kB, T=T):
     return c * np.exp(-W_values / (kB * T))
 
-# Compute total deficiency of ions near the surface
-def compute_A_x2(I, c=1.0):
+# Define a function to compute A with scaled ionic strength I' = k * I
+def compute_A_scaled(I, k, c=1.0):
     if I == 0:
         return 0  # A(x) = 0 if I = 0
-
-    # Compute kappa from ionic strength
-    kappa_squared = (8 * np.pi * NA * e**2 * I) / (D * kB * T)
+    
+    # Compute kappa using scaled ionic strength I' = k * I
+    I_scaled = k * I
+    kappa_squared = (8 * np.pi * NA * e**2 * I_scaled) / (D * kB * T)
     kappa = np.sqrt(kappa_squared)  # Debye screening parameter (1/m)
 
-    # Perform the integration from 0 to 10 nm (10e-9 m)
+    # Perform integration up to 10 nm
     A_value, _ = integrate.quad(lambda x: c_function(x, W_modified(x, kappa), c) - c, 0, 10e-9)
     return A_value
 
-# Load data from a TXT file
-def load_data(file_path):
-    data = np.loadtxt(file_path)  # Corrected file loading
-    ionic_strength = data[:, 0]  # First column: Ionic Strength
-    surface_tension = data[:, 1]  # Second column: Surface Tension
-    return ionic_strength, surface_tension
+# Define the reference ionic strength range for k = 1
+I_reference = np.linspace(0.01, 10, 50)
 
-# Function to compute theoretical surface tension values with manually set scaling factors
-def theoretical_surface_tension(I, alpha, beta):
-    I_scaled = alpha * I  # Scale ionic strength
-    I_scaled[I_scaled == 0] = 1e-6  # Prevent division by zero
+# Define different values of k for testing
+k_values_extended = [0.01, 0.1, 1]
 
-    # Compute Gamma values in vectorized form
-    Gamma_values = np.array([compute_A_x2(i) for i in I_scaled])
+# Dictionary to store the correctly transformed results
+gamma_results_corrected = {}
 
-    # Compute surface tension change using cumulative sum
-    surface_tension_values = -R * T * np.cumsum(Gamma_values / I_scaled) * (I_scaled[1] - I_scaled[0])
+# Create a plot for surface tension with different k values (corrected scaling)
+plt.figure(figsize=(8, 6))
 
-    return beta * surface_tension_values  # Scale surface tension
+for k in k_values_extended:
+    # Compute the scaled ionic strength values correctly
+    I_scaled = I_reference * k  # Instead of dividing, we now multiply
 
-# Main function
-def main(file_path, alpha, beta):
-    # Load experimental data
-    ionic_strength, surface_tension_measured = load_data(file_path)
+    # Compute Gamma values using the scaled ionic strength
+    Gamma_values_scaled = np.array([compute_A_scaled(I, 1.0) for I in I_scaled])  # Always use k=1 for computation
 
-    # Compute fitted surface tension values with manually set alpha and beta
-    fitted_surface_tension = theoretical_surface_tension(ionic_strength, alpha, beta)
+    # Compute surface tension change using correctly transformed integration
+    surface_tension_values_k = -R * T * np.cumsum(Gamma_values_scaled / I_scaled) * (I_scaled[1] - I_scaled[0])
 
-    # Plot original data vs. theoretical model
-    plt.figure(figsize=(8, 6))
-    plt.plot(ionic_strength, surface_tension_measured, 'ro', label="Experimental Data")
-    plt.plot(ionic_strength, fitted_surface_tension, 'bo', label=f"Model (alpha={alpha}, beta={beta})")
-    
-    plt.xlabel('Ionic Strength (M)')
-    plt.ylabel('Surface Tension Change (N/m)')
-    plt.xlim(0,1)
-    plt.ylim(0,0.25)
-    plt.title('Surface Tension vs. Ionic Strength')
-    plt.legend()
-    plt.grid()
-    plt.show()
+    # Store results for later verification
+    gamma_results_corrected[k] = (I_scaled, surface_tension_values_k)
 
-# Run the script with manually set alpha and beta
-file_path = "NaCl_DH.txt"  # Replace with the actual file path
-alpha = 0.06  # Manually set alpha
-beta = 11000  # Manually set beta
-main(file_path, alpha, beta)
+    # Plot results, ensuring the x-axis properly reflects the transformed I values
+    plt.plot(I_scaled, surface_tension_values_k, marker='o', linestyle='-', label=f'k = {k}')
+
+# Configure plot
+plt.xlabel('Ionic Strength (M)')
+plt.ylabel(r'$\gamma(I)$ (N/m)')
+plt.title('Surface Tension vs Ionic Strength with Corrected Scaling Behavior')
+plt.legend()
+plt.grid()
+
+# Show the plot
+plt.show()
+
+# Check key validation points again
+I_targets_corrected = [2.0, 1.0, 0.5, 0.25]  # Corresponding ionic strengths
+
+# Interpolating for different k-values
+interp_results_corrected = {k: interp1d(gamma_results_corrected[k][0], gamma_results_corrected[k][1], fill_value="extrapolate") for k in k_values_extended}
+
+# Compute \gamma at corresponding scaled points
+gamma_target_values_corrected = {I_t: {k: interp_results_corrected[k](I_t) for k in k_values_extended} for I_t in I_targets_corrected}
+

@@ -2,6 +2,8 @@
 import numpy as np
 import matplotlib.pyplot as plt
 
+from scipy import integrate
+
 # Define constants
 e = 1.602e-19  # Elementary charge (C)
 D = 80 * 8.854e-12  # Dielectric constant of water times permittivity of free space (F/m)
