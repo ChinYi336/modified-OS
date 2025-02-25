@@ -82,7 +82,7 @@ plt.show()
 
 
 # Define a range of ionic strengths for the new plot
-ionic_strength_range = np.linspace(0, 100, 50)  # From 0.001 M to 1 M
+ionic_strength_range = np.linspace(0, 10, 50)  # From 0.001 M to 1 M
 
 # Define a fixed distance x for evaluation
 x_fixed = 1e-9  # 1 nm
@@ -123,7 +123,7 @@ plt.show()
 
 
 # Define a function to compute A up to x=2 nm instead of infinity
-def compute_A_x2(I, c=1.0):
+def compute_A(I, c=1.0):
     if I == 0:
         return 0  # A(x) = 0 if I = 0
 
@@ -131,18 +131,18 @@ def compute_A_x2(I, c=1.0):
     kappa_squared = (8 * np.pi * NA * e**2 * I) / (D * kB * T)
     kappa = np.sqrt(kappa_squared)  # Debye screening parameter (1/m)
 
-    # Perform the integration from 0 to 2 nm (2e-9 m)
+    # Perform the integration from 0 to 10 nm (10e-9 m)
     A_value, _ = integrate.quad(lambda x: c_function(x, W_modified(x, kappa), c) - c, 0, 10e-9)
     return A_value
 
 # Compute A values for different ionic strengths, integrating only up to 2 nm
-ionic_strength_range_new = np.linspace(0, 2, 50)  # From 0 M to 2 M
+ionic_strength_range_new = np.linspace(0, 10, 50)  # From 0 M to 2 M
 
-Gamma_values_x2 = [compute_A_x2(I) for I in ionic_strength_range_new]
+Gamma_values = [compute_A(I) for I in ionic_strength_range_new]
 
 # Create a new plot: Gamma vs Ionic Strength (integration up to x = 2 nm)
 plt.figure(figsize=(8, 6))
-plt.plot(ionic_strength_range_new, Gamma_values_x2, marker='o', linestyle='-', label=r'$\Gamma = \int_{0}^{10 nm} [c(x) - c] dx$')
+plt.plot(ionic_strength_range_new, Gamma_values, marker='o', linestyle='-', label=r'$\Gamma = \int_{0}^{10 nm} [c(x) - c] dx$')
 
 # Configure plot (linear scale)
 plt.xlabel('Ionic Strength (M)')
@@ -160,6 +160,7 @@ plt.show()
 # Define constants for surface tension calculation
 R = 8.314  # Gas constant (J/mol·K)
 T = 298  # Temperature (K)
+ionic_strength_range[0] = 1e-6  # Avoid log(0) issues
 
 # Perform numerical integration for surface tension change Δγ
 def compute_surface_tension_change(ionic_strength_range, Gamma_values):
@@ -172,10 +173,10 @@ def compute_surface_tension_change(ionic_strength_range, Gamma_values):
     return delta_gamma
 
 # Compute Δγ for the ionic strength range up to 2M (finite integral)
-delta_gamma = compute_surface_tension_change(ionic_strength_range_new, Gamma_values_x2)
+delta_gamma = compute_surface_tension_change(ionic_strength_range_new, Gamma_values)
 
 # Compute cumulative surface tension change for different ionic strengths
-surface_tension_values = -R * T * np.cumsum(Gamma_values_x2 / ionic_strength_range_new) * (ionic_strength_range_new[1] - ionic_strength_range_new[0])
+surface_tension_values = -R * T * np.cumsum(Gamma_values / ionic_strength_range_new) * (ionic_strength_range_new[1] - ionic_strength_range_new[0])
 
 # Create a plot: Surface Tension vs Ionic Strength
 plt.figure(figsize=(8, 6))
