@@ -21,9 +21,11 @@ def W_modified(x, kappa, e=e, D=D, a=a):
     return prefactor * (e**2 / (4 * D * x)) * np.exp(-2 * kappa * x)
 
 def W_modified2(x, kappa, e=e, D=D, a=a):
+    #prefactor = np.exp(kappa * a) / (1 + kappa * a)
+    #return prefactor * (e**2 / (4 * D * x)) * np.exp(-2 * kappa * x)
     prefactor = np.exp(kappa * a) / (1 + kappa * a)
     W_value = prefactor * (e**2 / (4 * D * x)) * np.exp(-2 * kappa * x)
-    W_value[x < 0.6e-9] = W_value[np.where(x >= 0.6e-9)[0][0]]  # Set W(x) to constant for x < 0.6 nm
+    W_value = np.where(x < 5e-9, np.inf, W_value)  # Set W(x) to infinity for x < 6 nm
     return W_value
 
 def plotWx():
@@ -105,7 +107,7 @@ def compute_A(I, c=1.0, W_modified=W_modified):
 
 # Define the reference ionic strength range
 I_min = 0  # Minimum ionic strength (M)
-I_max = 100    # Maximum ionic strength (M)
+I_max = 200   # Maximum ionic strength (M)
 I_step = 0.2  # Fixed interval (M)
 # Define different values of k for testing
 k_values_extended = [0.009]
