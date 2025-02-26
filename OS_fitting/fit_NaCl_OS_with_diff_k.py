@@ -2,6 +2,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 from scipy import integrate
 from scipy.interpolate import interp1d
+from numpy import sqrt
 
 # Define constants
 e = 1.602e-19  # Elementary charge (C)
@@ -11,17 +12,19 @@ kB = 1.38e-23  # Boltzmann constant (J/K)
 T = 298  # Temperature (K)
 a = 1e-9  # Characteristic length (1 nm)
 R = 8.314  # Gas constant (J/mol·K)
+x_values = np.linspace(1e-10, 1e-8, 500)  # From 0.1 nm to 10 nm
+ionic_strengths = [0.01, 0.1, 1.0]  # Low, medium, and high ionic strength
 
 # Function to compute W(x)
 def W_modified(x, kappa, e=e, D=D, a=a):
     prefactor = np.exp(kappa * a) / (1 + kappa * a)
     return prefactor * (e**2 / (4 * D * x)) * np.exp(-2 * kappa * x)
 
+
 def plotWx():
     # plot for W(x) with different ionic strengths
     plt.figure(figsize=(8, 6))
-    x_values = np.linspace(1e-10, 1e-8, 500)  # From 0.1 nm to 10 nm
-    ionic_strengths = [0.01, 0.1, 1.0]  # Low, medium, and high ionic strength
+
     # Loop over different ionic strengths and plot W(x)
     for I in ionic_strengths:
         # Compute kappa from ionic strength
@@ -135,8 +138,8 @@ surface_tension_values_reference = -R * T * np.cumsum(Gamma_values_reference / I
 
 
 # Define different values of k for testing
-k_values_extended = [0.03]
-A_values_scaled =[2]
+k_values_extended = [0.009]
+A_values_scaled =[9100]
 # Create a plot for surface tension with different k values (corrected scaling)
 plt.figure(figsize=(8, 6))
 
@@ -146,12 +149,32 @@ plt.plot(I_reference, surface_tension_values_reference, marker='o', linestyle='-
 # Scale the x-axis values
 I_scaled = I_reference * k_values_extended  # Compress or extend the figure by scaling the x-axis values
 surface_tension_values_reference_scaled = surface_tension_values_reference*A_values_scaled
+surface_tension_values_reference_scaled_with_linear = surface_tension_values_reference_scaled+1.792*I_scaled
 # Plot results, ensuring the x-axis properly reflects the scaled I values
-plt.plot(I_scaled, surface_tension_values_reference_scaled , marker='o', linestyle='-', label=f'Scaled k = {k}', color='red')
+plt.plot(I_scaled, surface_tension_values_reference_scaled , marker='o', linestyle='-', label=f'Scaled k = {k_values_extended}, Scaled A ={A_values_scaled}', color='red')
+#plt.plot(I_scaled, surface_tension_values_reference_scaled_with_linear , linestyle='-', label=f'Scaled k = {k_values_extended}, Scaled A ={A_values_scaled}', color='red')
+
+
+# plot image charge contribution from DH equation
+x_values_Im = np.linspace(0, 1, 500)
+surface_tension_values_im = 1.967*sqrt(x_values_Im )/(1+8.561*sqrt(x_values_Im ))
+surface_tension_values_im_with_linear=1.967*sqrt(x_values_Im )/(1+8.561*sqrt(x_values_Im ))+1.792*x_values_Im
+# Plot experimental data
+plt.plot(x_values_Im, surface_tension_values_im, marker='x', linestyle='--', label='Experimental Data', color='blue')
+#plt.plot(x_values_Im, surface_tension_values_im_with_linear, linestyle='--', label='Experimental_img_linear', color='blue')
+
+# Read experimental data from text file
+exp_data = np.loadtxt('NaCl_DH_exp.txt')
+I_exp = exp_data[:, 0]
+surface_tension_values_exp = exp_data[:, 1] - 72.4731
+error_bars = exp_data[:, 2]
+
+
 
 # Configure plot
 plt.xlabel('Ionic Strength (M)')
-plt.xlim(0, 1)
+plt.xlim(0, 0.1)
+plt.ylim(0, 0.2)
 plt.ylabel(r'$\gamma(I)$ (N/m)')
 plt.title('Surface Tension vs Ionic Strength with and without Scaling')
 plt.legend()
@@ -164,3 +187,17 @@ plt.show()
 delta_gamma
 
 
+def plot_with_linear():
+    plt.plot(I_scaled, surface_tension_values_reference_scaled_with_linear , linestyle='-', label=f'Scaled k = {k_values_extended}, Scaled A ={A_values_scaled}', color='red')
+    plt.errorbar(I_exp, surface_tension_values_exp, yerr=error_bars, fmt='o', ecolor='black', elinewidth=1.5, capsize=5, capthick=1.5, label='Experimental Data', color='black')    
+    plt.plot(x_values_Im, surface_tension_values_im_with_linear, linestyle='--', label='Experimental_img_linear', color='blue')
+
+    plt.xlabel('Ionic Strength (M)')
+    plt.xlim(0, 0.06)
+    plt.ylim(0, 0.4)
+    plt.ylabel(r'$\gamma(I)$ (N/m)')
+    plt.title('Surface Tension vs Ionic Strength ')
+    plt.legend()
+    plt.grid()
+
+plot_with_linear()
