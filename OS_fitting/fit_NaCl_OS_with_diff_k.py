@@ -2,6 +2,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 from scipy import integrate
 from scipy.interpolate import interp1d
+from scipy.optimize import minimize
 from numpy import sqrt
 
 # Define constants
@@ -21,11 +22,9 @@ def W_modified(x, kappa, e=e, D=D, a=a):
     return prefactor * (e**2 / (4 * D * x)) * np.exp(-2 * kappa * x)
 
 def W_modified2(x, kappa, e=e, D=D, a=a):
-    #prefactor = np.exp(kappa * a) / (1 + kappa * a)
-    #return prefactor * (e**2 / (4 * D * x)) * np.exp(-2 * kappa * x)
     prefactor = np.exp(kappa * a) / (1 + kappa * a)
     W_value = prefactor * (e**2 / (4 * D * x)) * np.exp(-2 * kappa * x)
-    W_value = np.where(x < 5e-9, np.inf, W_value)  # Set W(x) to infinity for x < 6 nm
+    W_value = np.where(x < 1e-9, np.inf, W_value)  # Set W(x) to infinity for x < 6 nm
     return W_value
 
 def plotWx():
@@ -40,46 +39,53 @@ def plotWx():
         
         # Compute W(x)
         W_values = W_modified(x_values, kappa)
-        W_values2 = W_modified2(x_values, kappa)
 
         # Plot with label
         plt.plot(x_values * 1e9, W_values, label=rf'$I={I}$ M')
-        plt.plot(x_values * 1e9, W_values2, label=rf'$I={I}$ M2')
+        
+    for I in ionic_strengths:
+        # Compute kappa from ionic strength
+        kappa_squared = (8 * np.pi * NA * e**2 * I) / (D * kB * T)
+        kappa = np.sqrt(kappa_squared)  # Debye screening parameter (1/m)
+        
+        # Compute W(x)
+        W_values2 = W_modified2(x_values, kappa)
 
+        # Plot with label
+        plt.plot(x_values * 1e9, W_values2, label=rf'$I={I}$ M2')
     # Configure plot
     plt.xlabel('x (nm)')
     plt.ylabel('W(x) (J)')
     plt.title('Effect of Ionic Strength on $W(x)$')
     plt.legend(title="Ionic Strength")
     plt.grid()
-    #plotWx()
+    
 plotWx()
 # Define function for c(x)
 def c_function(x, kappa, W_modified=W_modified, c=1.0, kB=kB, T=T):
     W_values = W_modified(x, kappa)
     return c * np.exp(-W_values / (kB * T))
 
-def calculate_cx(W_modified=W_modified):
-    # Loop over different ionic strengths and plot c(x)
-    for I in ionic_strengths:
-        # Compute kappa from ionic strength
-        kappa_squared = (8 * np.pi * NA * e**2 * I) / (D * kB * T)
-        kappa = np.sqrt(kappa_squared)  # Debye screening parameter (1/m)
-        
-        # Compute c(x)
-        return c_function(x_values, kappa, W_modified)
+def calculate_cx(W_modified=W_modified, I=0.01):
+    kappa_squared = (8 * np.pi * NA * e**2 * I) / (D * kB * T)
+    kappa = np.sqrt(kappa_squared)  # Debye screening parameter (1/m)
+    
+    # Compute c(x)
+    return c_function(x_values, kappa, W_modified)
 
 def plotCx():
     # Create a plot
     plt.figure(figsize=(8, 6))
+    for I in ionic_strengths:
+        # Loop over different ionic strengths and plot c(x)
+        c_values = calculate_cx(W_modified=W_modified, I=I)
+        # Plot with label
+        plt.plot(x_values * 1e9, c_values, label=rf'$I={I}$ M')
+        
+    for I in ionic_strengths:
+        c_values2 = calculate_cx(W_modified=W_modified2, I=I)
+        plt.plot(x_values * 1e9, c_values2, label=rf'$I={I}$ M2')
 
-    # Loop over different ionic strengths and plot c(x)
-    c_values = calculate_cx(W_modified=W_modified)
-    c_values2 = calculate_cx(W_modified=W_modified2)
-
-    # Plot with label
-    plt.plot(x_values * 1e9, c_values, label=rf'$I={I}$ M')
-    plt.plot(x_values * 1e9, c_values2, label=rf'$I={I}$ M2')
 
     # Configure plot
     plt.xlabel('x (nm)')
@@ -90,7 +96,7 @@ def plotCx():
 
     # Show the plot
     plt.show()    
-# plotCx()
+plotCx()
 
 # Define a function to compute A with ionic strength I
 def compute_A(I, c=1.0, W_modified=W_modified):
@@ -109,9 +115,11 @@ def compute_A(I, c=1.0, W_modified=W_modified):
 I_min = 0  # Minimum ionic strength (M)
 I_max = 200   # Maximum ionic strength (M)
 I_step = 0.2  # Fixed interval (M)
+
 # Define different values of k for testing
 k_values_extended = [0.009]
 A_values_scaled =[9100]
+B_values_scaled=[1.792]
 
 # Read experimental data from text file
 exp_data = np.loadtxt('NaCl_DH_exp.txt')
@@ -151,11 +159,11 @@ def calculate_surface_tension_reference(I_reference, Gamma_values_reference):
     surface_tension_values_reference = -R * T * np.cumsum(Gamma_values_reference / I_reference) * (I_reference[1] - I_reference[0])
     return delta_gamma, surface_tension_values_reference
 
-def scale_the_x_axis_values(I_reference, surface_tension_values_reference):
+def scale_the_x_axis_values(I_reference, surface_tension_values_reference, k, A, B=B_values_scaled):
     # Scale the x-axis values
-    I_scaled = I_reference * k_values_extended  # Compress or extend the figure by scaling the x-axis values
-    surface_tension_values_reference_scaled = surface_tension_values_reference*A_values_scaled
-    surface_tension_values_reference_scaled_with_linear = surface_tension_values_reference_scaled+1.792*I_scaled
+    I_scaled = I_reference * k  # Compress or extend the figure by scaling the x-axis values
+    surface_tension_values_reference_scaled = surface_tension_values_reference * A
+    surface_tension_values_reference_scaled_with_linear = surface_tension_values_reference_scaled + B * I_scaled
 
     return I_scaled, surface_tension_values_reference_scaled, surface_tension_values_reference_scaled_with_linear
 
@@ -181,17 +189,15 @@ def plot_surface_tension_change():
     plt.plot(I_reference, surface_tension_values_reference, marker='o', linestyle='-', label='Unscaled')
     plt.plot(I_reference, surface_tension_values_reference2, marker='o', linestyle='-', label='Unscaled')
 
-    scale_the_x_axis_values(I_reference, surface_tension_values_reference)
-
-    I_scaled, surface_tension_values_reference_scaled, surface_tension_values_reference_scaled_with_linear = scale_the_x_axis_values(I_reference, surface_tension_values_reference)
-    I_scaled2, surface_tension_values_reference_scaled2, surface_tension_values_reference_scaled_with_linear2 = scale_the_x_axis_values(I_reference, surface_tension_values_reference2)
+    I_scaled, surface_tension_values_reference_scaled, surface_tension_values_reference_scaled_with_linear = scale_the_x_axis_values(I_reference, surface_tension_values_reference, k_values_extended[0], A_values_scaled[0])
+    I_scaled, surface_tension_values_reference_scaled2, surface_tension_values_reference_scaled_with_linear2 = scale_the_x_axis_values(I_reference, surface_tension_values_reference2, k_values_extended[0], A_values_scaled[0])
     # Plot results, ensuring the x-axis properly reflects the scaled I values
     plt.plot(I_scaled, surface_tension_values_reference_scaled, marker='o', linestyle='-', label=f'Scaled k = {k_values_extended}, Scaled A ={A_values_scaled}', color='red')
-    plt.plot(I_scaled2, surface_tension_values_reference_scaled2, marker='o', linestyle='-', label=f'Scaled k = {k_values_extended}, Scaled A ={A_values_scaled}', color='green')
+    plt.plot(I_scaled, surface_tension_values_reference_scaled2, marker='o', linestyle='-', label=f'modified_Scaled k = {k_values_extended}, Scaled A ={A_values_scaled}', color='green')
     #plt.plot(I_scaled, surface_tension_values_reference_scaled_with_linear , linestyle='-', label=f'Scaled k = {k_values_extended}, Scaled A ={A_values_scaled}', color='red')
 
     # plot image charge contribution from DH equation
-    x_values_Im = np.linspace(0, 1, 500)
+    x_values_Im = np.linspace(0, 2, 500)
     surface_tension_values_im = 1.967*sqrt(x_values_Im )/(1+8.561*sqrt(x_values_Im ))
     surface_tension_values_im_with_linear=1.967*sqrt(x_values_Im )/(1+8.561*sqrt(x_values_Im ))+1.792*x_values_Im
     # Plot experimental data
@@ -200,8 +206,8 @@ def plot_surface_tension_change():
 
     # Configure plot
     plt.xlabel('Ionic Strength (M)')
-    plt.xlim(0, 0.1)
-    plt.ylim(0, 0.2)
+    plt.xlim(0, 2)
+    plt.ylim(0.1, 0.25)
     plt.ylabel(r'$\gamma(I)$ (N/m)')
     plt.title('Surface Tension vs Ionic Strength with and without Scaling')
     plt.legend()
@@ -228,12 +234,64 @@ def plot_with_linear(I_scaled, surface_tension_values_reference_scaled_with_line
     plt.plot(x_values_Im, surface_tension_values_im_with_linear, linestyle='--', label='Experimental_img_linear', color='blue')
 
     plt.xlabel('Ionic Strength (M)')
-    plt.xlim(0, 0.06)
-    plt.ylim(0, 0.4)
+    #plt.xlim(0, 0.06)
+    #plt.ylim(0, 0.4)
+    plt.xlim(0, 1)
+    plt.ylim(0, 2)
     plt.ylabel(r'$\gamma(I)$ (N/m)')
     plt.title('Surface Tension vs Ionic Strength ')
     plt.legend()
     plt.grid()
 
+    # Interpolate the fitted result to match the x-values of the experimental data
+    interp_func = interp1d(I_scaled, surface_tension_values_reference_scaled_with_linear, kind='linear', fill_value='extrapolate')
+    fitted_values_at_exp = interp_func(I_exp)
+
+    # Calculate the residual sum of squares (RSS)
+    rss = np.sum((surface_tension_values_exp - fitted_values_at_exp) ** 2)
+
+    # Calculate the total sum of squares (TSS)
+    tss = np.sum((surface_tension_values_exp - np.mean(surface_tension_values_exp)) ** 2)
+
+    # Compute the R-squared value
+    r_squared = 1 - (rss / tss)
+
+    print(f'R-squared: {r_squared}')
+
+    return r_squared
+
+def objective(params):
+    k, A, B = params
+    I_reference = np.arange(I_min, I_max + I_step, I_step)
+    Gamma_values_reference = np.array([compute_A(I, W_modified=W_modified) for I in I_reference])
+    delta_gamma, surface_tension_values_reference = calculate_surface_tension_reference(I_reference, Gamma_values_reference)
+    I_scaled, surface_tension_values_reference_scaled, surface_tension_values_reference_scaled_with_linear = scale_the_x_axis_values(I_reference, surface_tension_values_reference, k, A, B)
+    interp_func = interp1d(I_scaled, surface_tension_values_reference_scaled_with_linear, kind='linear', fill_value='extrapolate')
+    fitted_values_at_exp = interp_func(I_exp)
+    
+    # Restrict the range for optimization
+    range_mask = (I_exp >= 0) & (I_exp <= 0.25)  # Adjust the range as needed
+    rss = np.sum((surface_tension_values_exp[range_mask] - fitted_values_at_exp[range_mask]) ** 2)
+    tss = np.sum((surface_tension_values_exp[range_mask] - np.mean(surface_tension_values_exp[range_mask])) ** 2)
+    r_squared = 1 - (rss / tss)
+    return -r_squared  # Minimize negative R-squared to maximize R-squared
+
+initial_guess = [0.009, 9100, 1.792]
+bounds = [(0, 1), (0, 10000), (0, 10)]  # Set the boundaries for k, A, and B
+result = minimize(objective, initial_guess, bounds=bounds, options={'maxiter': 1000})  # Set the maximum number of iterations
+best_k, best_A, best_B = result.x
+
+print(f'Best k: {best_k}, Best A: {best_A}, Best B: {best_B}')
+
+# Check if the optimization converged and the number of iterations
+if result.success:
+    print(f'Optimization converged in {result.nit} iterations.')
+else:
+    print('Optimization did not converge.')
+
+# Update the plot with the best k, A, and B
+k_values_extended = [round(best_k, 5)]
+A_values_scaled = [round(best_A, 1)]
+B_values_scaled = [round(best_B, 3)]
 
 plot_surface_tension_change()
