@@ -14,7 +14,7 @@ T = 298  # Temperature (K)
 a = 1e-9  # Characteristic length (1 nm)
 R = 8.314  # Gas constant (J/mol·K)
 x_values = np.linspace(1e-10, 1e-8, 500)  # From 0.1 nm to 10 nm
-ionic_strengths = [0.01, 0.1, 1.0]  # Low, medium, and high ionic strength
+ionic_strengths = [0.01, 1, 10]  # Low, medium, and high ionic strength
 
 # Function to compute W(x)
 def W_modified(x, kappa, e=e, D=D, a=a):
@@ -24,7 +24,7 @@ def W_modified(x, kappa, e=e, D=D, a=a):
 def W_modified2(x, kappa, e=e, D=D, a=a):
     prefactor = np.exp(kappa * a) / (1 + kappa * a)
     W_value = prefactor * (e**2 / (4 * D * x)) * np.exp(-2 * kappa * x)
-    W_value = np.where(x < 1e-9, np.inf, W_value)  # Set W(x) to infinity for x < 6 nm
+    W_value = np.where(x < 0.6e-9, np.inf, W_value)  # Set W(x) to infinity for x <
     return W_value
 
 def plotWx():
@@ -41,7 +41,7 @@ def plotWx():
         W_values = W_modified(x_values, kappa)
 
         # Plot with label
-        plt.plot(x_values * 1e9, W_values, label=rf'$I={I}$ M')
+        plt.plot(x_values * 1e9, W_values, label=rf'$\alpha={I}$')
         
     for I in ionic_strengths:
         # Compute kappa from ionic strength
@@ -52,12 +52,12 @@ def plotWx():
         W_values2 = W_modified2(x_values, kappa)
 
         # Plot with label
-        plt.plot(x_values * 1e9, W_values2, label=rf'$I={I}$ M2')
+        plt.plot(x_values * 1e9, W_values2, label=rf'$\alpha={I}$ Modified')
     # Configure plot
     plt.xlabel('x (nm)')
     plt.ylabel('W(x) (J)')
     plt.title('Effect of Ionic Strength on $W(x)$')
-    plt.legend(title="Ionic Strength")
+    plt.legend(title=r'$\alpha$ factor')
     plt.grid()
     
 plotWx()
@@ -80,18 +80,18 @@ def plotCx():
         # Loop over different ionic strengths and plot c(x)
         c_values = calculate_cx(W_modified=W_modified, I=I)
         # Plot with label
-        plt.plot(x_values * 1e9, c_values, label=rf'$I={I}$ M')
+        plt.plot(x_values * 1e9, c_values, label=rf'$\alpha={I}$ ')
         
     for I in ionic_strengths:
         c_values2 = calculate_cx(W_modified=W_modified2, I=I)
-        plt.plot(x_values * 1e9, c_values2, label=rf'$I={I}$ M2')
+        plt.plot(x_values * 1e9, c_values2, label=rf'$\alpha={I}$ Modified')
 
 
     # Configure plot
     plt.xlabel('x (nm)')
     plt.ylabel('c(x)')
     plt.title('Concentration Profile $c(x) = c \exp(-W(x) / k_B T)$')
-    plt.legend(title="Ionic Strength")
+    plt.legend(title=r'$\alpha$ factor')
     plt.grid()
 
     # Show the plot
@@ -117,7 +117,7 @@ I_max = 200   # Maximum ionic strength (M)
 I_step = 0.2  # Fixed interval (M)
 
 # Define different values of k for testing
-k_values_extended = [0.009]
+k_values_extended = [111.11]
 A_values_scaled =[9100]
 B_values_scaled=[1.792]
 
@@ -161,7 +161,7 @@ def calculate_surface_tension_reference(I_reference, Gamma_values_reference):
 
 def scale_the_x_axis_values(I_reference, surface_tension_values_reference, k, A, B=B_values_scaled):
     # Scale the x-axis values
-    I_scaled = I_reference * k  # Compress or extend the figure by scaling the x-axis values
+    I_scaled = I_reference / k  # Compress or extend the figure by scaling the x-axis values
     surface_tension_values_reference_scaled = surface_tension_values_reference * A
     surface_tension_values_reference_scaled_with_linear = surface_tension_values_reference_scaled + B * I_scaled
 
@@ -276,6 +276,7 @@ def objective(params):
     r_squared = 1 - (rss / tss)
     return -r_squared  # Minimize negative R-squared to maximize R-squared
 
+
 initial_guess = [0.009, 9100, 1.792]
 bounds = [(0, 1), (0, 10000), (0, 10)]  # Set the boundaries for k, A, and B
 result = minimize(objective, initial_guess, bounds=bounds, options={'maxiter': 1000})  # Set the maximum number of iterations
@@ -290,8 +291,8 @@ else:
     print('Optimization did not converge.')
 
 # Update the plot with the best k, A, and B
-k_values_extended = [round(best_k, 5)]
-A_values_scaled = [round(best_A, 1)]
-B_values_scaled = [round(best_B, 3)]
+#k_values_extended = [round(best_k, 5)]
+#A_values_scaled = [round(best_A, 1)]
+#B_values_scaled = [round(best_B, 3)]
 
 plot_surface_tension_change()
