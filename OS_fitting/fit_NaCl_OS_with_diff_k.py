@@ -242,23 +242,41 @@ def plot_with_linear(I_scaled, surface_tension_values_reference_scaled_with_line
     plt.title('Surface Tension vs Ionic Strength ')
     plt.legend()
     plt.grid()
+    surface_tension_values_im_with_linear=1.967*sqrt(x_values_Im )/(1+8.561*sqrt(x_values_Im ))+1.792*x_values_Im
 
     # Interpolate the fitted result to match the x-values of the experimental data
     interp_func = interp1d(I_scaled, surface_tension_values_reference_scaled_with_linear, kind='linear', fill_value='extrapolate')
-    fitted_values_at_exp = interp_func(I_exp)
+    interpolated_surface_tension_values = interp_func(I_exp)
 
-    # Calculate the residual sum of squares (RSS)
-    rss = np.sum((surface_tension_values_exp - fitted_values_at_exp) ** 2)
+    # Calculate the residual sum of squares (RSS) for the experimental data
+    rss_exp = np.sum((surface_tension_values_exp - interpolated_surface_tension_values) ** 2)
 
-    # Calculate the total sum of squares (TSS)
-    tss = np.sum((surface_tension_values_exp - np.mean(surface_tension_values_exp)) ** 2)
+    # Calculate the total sum of squares (TSS) for the experimental data
+    tss_exp = np.sum((surface_tension_values_exp - np.mean(surface_tension_values_exp)) ** 2)
 
-    # Compute the R-squared value
-    r_squared = 1 - (rss / tss)
+    # Compute the R-squared value for the experimental data
+    r_squared_exp = 1 - (rss_exp / tss_exp)
 
-    print(f'R-squared: {r_squared}')
+    # Interpolate the fitted result to match the x-values of the image charge contribution
+    interp_func_im = interp1d(x_values_Im, surface_tension_values_im_with_linear, kind='linear', fill_value='extrapolate')
+    fitted_values_at_im = interp_func_im(I_exp)
 
-    return r_squared
+    # Calculate the residual sum of squares (RSS) for the image charge contribution
+    rss_im = np.sum((surface_tension_values_exp - fitted_values_at_im) ** 2)
+
+    # Calculate the total sum of squares (TSS) for the image charge contribution
+    tss_im = np.sum((surface_tension_values_exp - np.mean(surface_tension_values_exp)) ** 2)
+
+    # Compute the R-squared value for the image charge contribution
+    r_squared_im = 1 - (rss_im / tss_im)
+
+    print(f'R-squared (Experimental Data): {r_squared_exp}')
+    print(f'R-squared (Image Charge Contribution): {r_squared_im}')
+
+    return r_squared_exp, r_squared_im
+
+
+
 
 def objective(params):
     k, A, B = params
