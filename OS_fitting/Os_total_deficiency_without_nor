@@ -7,14 +7,15 @@ from numpy import sqrt
 
 # Define constants
 e = 1.602e-19  # Elementary charge (C)
-D = 80 * 8.854e-12  # Dielectric constant of water times permittivity of free space (F/m)
+D = 80*8.854e-12   # Dielectric constant of water times permittivity of free space (F/m) 8.854e-12
 NA = 6.022e23  # Avogadro's number (mol^-1)
 kB = 1.38e-23  # Boltzmann constant (J/K)
 T = 298  # Temperature (K)
-a = 0  # Characteristic length (1 nm)
+a = 1e-10  # Characteristic length (1 nm)
 R = 8.314  # Gas constant (J/mol·K)
-x_values = np.linspace(1e-10, 1e-8, 500)  # From 0.1 nm to 10 nm
+x_values = np.linspace(1e-11, 0.1e-8, 500)  # From 0.1 nm to 10 nm
 ionic_strengths = [ 0.1 ,1, 10]  # Low, medium, and high ionic strength
+ionic_strengths_kappa = np.linspace(0, 10, 500)
 
 # Function to compute W(x)
 def W_modified(x, kappa, e=e, D=D, a=a):
@@ -59,8 +60,30 @@ def plotWx():
     plt.title('Effect of Ionic Strength on $W(x)$')
     plt.legend(title=r'Concentration')
     plt.grid()
-    
 plotWx()
+
+
+def plot_kappa():
+    kappa_values = np.sqrt(( 4*np.pi *NA* e**2 * ionic_strengths_kappa) / (D * kB * T))
+    Debye_length = 0.304/sqrt(ionic_strengths_kappa)
+    plt.figure(figsize=(8, 6))
+    plt.plot(ionic_strengths_kappa, Debye_length, color='red', linestyle='-',label='Debye Length')
+    plt.plot(ionic_strengths_kappa, 1/kappa_values/(1e-9), color='blue',linestyle='-', label='1/kappa')
+
+    plt.xlabel('Ionic Strength (M)')
+    plt.ylabel(r'$\frac{1}{\kappa}$ (nm)')
+    plt.title(r'$\frac{1}{\kappa}$ (nm)'' vs Ionic Strength')
+    #plt.xlim(0,1)
+    #plt.ylim(0, 1e-7)
+    plt.grid()
+    plt.legend()
+    plt.show()
+    
+plot_kappa()
+
+
+
+
 # Define function for c(x)
 def c_function(x, kappa, W_modified=W_modified, I=0.01, kB=kB, T=T,c=1):
     W_values = W_modified(x, kappa)

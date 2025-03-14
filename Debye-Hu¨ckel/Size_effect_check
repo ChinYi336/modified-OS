@@ -1,0 +1,77 @@
+import numpy as np
+import matplotlib.pyplot as plt
+import pandas as pd
+
+# Define specific ionic strength values (in mol/L)
+ionic_strength_values = np.array([0.001, 0.01, 0.05, 0.1, 0.5])  # Typical electrolyte concentrations
+
+# Define constants
+epsilon_r = 78.5  # Relative permittivity of water at 25°C
+epsilon_0 = 8.854e-12  # Vacuum permittivity (F/m)
+k_B = 1.38e-23  # Boltzmann constant (J/K)
+T = 298  # Temperature in Kelvin (25°C)
+e = 1.602e-19  # Elementary charge (C)
+
+# Compute Debye length (kappa^-1) for each ionic strength
+kappa_values = np.sqrt((2 * e**2 * ionic_strength_values) / (epsilon_r * epsilon_0 * k_B * T))
+
+# Define different ion radii in nm
+a_selected_values = [1, 2, 3]
+
+# Initialize figure for Coulomb vs. Debye-Hückel potential
+plt.figure(figsize=(10, 6))
+
+a_selected_values_fixed=1
+ # Compute kappa * a
+kappa_a_values = kappa_values * (a_selected_values_fixed * 1e-9)  # Convert a to meters
+
+ # Compute Coulomb and Debye-Hückel potentials
+psi_coulomb_a = 1 / (a_selected_values_fixed * 1e-9)  # Normalized Coulomb potential
+psi_debye_huckel_a = psi_coulomb_a / (1 + kappa_a_values)  # Normalized DH potential
+
+ # Plot Coulomb vs. Debye-Hückel potential
+plt.plot(ionic_strength_values, psi_coulomb_a * np.ones_like(ionic_strength_values), 'o-', 
+                    label=f'Coulomb Potential (a={a_selected_values_fixed} nm)', linewidth=2)
+plt.plot(ionic_strength_values, psi_debye_huckel_a, 's--', 
+                    label=f'Debye-Hückel Potential (a={a_selected_values_fixed} nm)', linewidth=2)
+
+# Labels and legend
+plt.xscale("log")  # Log scale for ionic strength
+plt.xlabel("Ionic Strength (M)")
+plt.ylabel("Electrostatic Potential (Normalized)")
+plt.title("Coulomb vs. Debye-Hückel Potential at Ion Surface ($r = a$)")
+plt.legend()
+plt.grid()
+
+# Show first plot
+plt.show()
+
+# Initialize figure for the difference plot
+plt.figure(figsize=(10, 6))
+
+# Loop over different ion sizes
+for a_selected in a_selected_values:
+    # Compute kappa * a
+    kappa_a_values = kappa_values * (a_selected * 1e-9)  # Convert a to meters
+
+    # Compute Coulomb and Debye-Hückel potentials
+    psi_coulomb_a = 1 / (a_selected * 1e-9)  # Normalized Coulomb potential
+    psi_debye_huckel_a = psi_coulomb_a / (1 + kappa_a_values)  # Normalized DH potential
+
+    # Compute the difference (relative difference for visualization)
+    psi_difference_a = (psi_coulomb_a - psi_debye_huckel_a) / psi_coulomb_a  
+
+    # Plot the difference
+    plt.plot(ionic_strength_values, psi_difference_a, 'D-', 
+             label=f'Difference (Coulomb - DH) for a={a_selected} nm', linewidth=2)
+
+# Labels and legend
+plt.xscale("log")  # Log scale for ionic strength
+plt.xlabel("Ionic Strength (M)")
+plt.ylabel("Relative Difference in Potential (Coulomb - DH)")
+plt.title("Difference Between Coulomb and Debye-Hückel Potential at $r = a$ for Different Ion Sizes")
+plt.legend()
+plt.grid()
+
+# Show second plot
+plt.show()
